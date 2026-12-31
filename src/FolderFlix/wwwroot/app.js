@@ -3,6 +3,7 @@ const state = {
   players: [],
   library: null,
   series: null,
+  libraryFilter: null,
   season: null,
   focusIndex: 0,
   pendingPlay: null
@@ -13,12 +14,14 @@ const els = {
   emptyState: document.getElementById("emptyState"),
   libraryView: document.getElementById("libraryView"),
   seriesView: document.getElementById("seriesView"),
-  seriesGrid: document.getElementById("seriesGrid"),
-  seriesCount: document.getElementById("seriesCount"),
+  libraryTabs: document.getElementById("libraryTabs"),
+  libraryCount: document.getElementById("libraryCount"),
+  libraryGrid: document.getElementById("libraryGrid"),
   banner: document.getElementById("banner"),
   btnBack: document.getElementById("btnBack"),
   btnView: document.getElementById("btnView"),
   hero: document.getElementById("hero"),
+  heroEyebrow: document.getElementById("heroEyebrow"),
   heroPoster: document.getElementById("heroPoster"),
   heroTitle: document.getElementById("heroTitle"),
   heroSynopsis: document.getElementById("heroSynopsis"),
@@ -72,22 +75,55 @@ function render() {
   if (showingSeries) renderSeries();
 }
 
-function renderLibrary() {
-  const series = state.library.series || [];
-  els.seriesCount.textContent = `${series.length} série(s)`;
-  els.seriesGrid.innerHTML = series.map((item) => `
+function countLabel(count, singular, plural) {
+  return count === 1 ? `1 ${singular}` : `${count} ${plural}`;
+}
+
+function cardSubtitle(item) {
+  if (item.isMovie) {
+    if (item.watchedCount > 0 && item.watchedCount >= item.episodeCount) return "Assistido";
+    if (item.inProgress) return "Em andamento";
+    return "Filme";
+  }
+  return `${item.watchedCount}/${item.episodeCount} assistidos`;
+}
+
+function cardHtml(item) {
+  return `
     <article class="poster-card" data-series="${item.key}">
       ${item.posterUrl ? `<img src="${item.posterUrl}" alt="">` : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`}
       <div class="meta">
         <h3>${escapeHtml(item.title)}</h3>
-        <p>${item.watchedCount}/${item.episodeCount} assistidos</p>
+        <p>${escapeHtml(cardSubtitle(item))}</p>
       </div>
     </article>
+  `;
+}
+
+function renderLibrary() {
+  const items = state.library.series || [];
+  const movies = items.filter((item) => item.isMovie);
+  const series = items.filter((item) => !item.isMovie);
+  const tabs = [];
+  if (movies.length) tabs.push({ id: "movies", label: "Filmes" });
+  if (series.length) tabs.push({ id: "series", label: "Séries" });
+  if (!tabs.some((tab) => tab.id === state.libraryFilter))
+    state.libraryFilter = tabs[0]?.id || null;
+
+  const showingMovies = state.libraryFilter === "movies";
+  const visible = showingMovies ? movies : series;
+  els.libraryTabs.innerHTML = tabs.map((tab) => `
+    <button class="ghost ${tab.id === state.libraryFilter ? "active" : ""}" data-library-filter="${tab.id}">${tab.label}</button>
   `).join("");
+  els.libraryCount.textContent = showingMovies
+    ? countLabel(movies.length, "filme", "filmes")
+    : countLabel(series.length, "série", "séries");
+  els.libraryGrid.innerHTML = visible.map(cardHtml).join("");
 }
 
 function renderSeries() {
   const series = state.series;
+  els.heroEyebrow.textContent = (series.seasons || []).length ? "Série local" : "Filme local";
   els.heroTitle.textContent = series.title;
   els.heroSynopsis.textContent = series.synopsis || "Sem sinopse ainda. Você pode corrigir a série no TVMaze ou seguir só com os arquivos locais.";
   els.hero.style.backgroundImage = series.bannerUrl ? `url("${series.bannerUrl}")` : "none";
@@ -97,7 +133,11 @@ function renderSeries() {
 
   const seasons = [...(series.seasons || [])];
   if (series.unidentified?.length) {
-    seasons.push({ season: -1, label: "Não identificados", episodes: series.unidentified });
+    seasons.push({
+      season: -1,
+      label: (series.seasons || []).length ? "Não identificados" : "Filme",
+      episodes: series.unidentified
+    });
   }
   if (state.season == null || !seasons.some((s) => s.season === state.season)) {
     state.season = seasons[0]?.season ?? null;
@@ -130,7 +170,7 @@ function episodeHtml(ep, index, mode) {
   const progress = ep.watched ? 100 : Math.round((ep.progress || 0) * 100);
   const still = ep.stillUrl ? `<img class="episode-still" src="${ep.stillUrl}" alt="">` : `<div class="episode-still"></div>`;
   const versions = (ep.versions || []).map((v) => `
-    <button class="chip" data-play-file="${v.relativePath}" data-episode="${ep.key}">${escapeHtml(v.quality || v.fileName)}</button>
+    <button class="chip" data-play-file="${v.relativePath}" data-episode="${ep.key}">${escapeHtml(v.quality || "Arquivo")}</button>
   `).join("");
   const status = ep.watched
     ? "Assistido"
@@ -143,7 +183,7 @@ function episodeHtml(ep, index, mode) {
         ${still}
       </div>
       <div class="episode-body">
-        <h3>${escapeHtml(ep.label)} · ${escapeHtml(ep.title || "")}</h3>
+        <h3>${escapeHtml(episodeHeading(ep))}</h3>
         <p>${escapeHtml(ep.synopsis || "")}</p>
         <div class="progress"><span style="width:${progress}%"></span></div>
         <div class="${ep.watched ? "watched" : "progress-label"}">${escapeHtml(status)}</div>
@@ -157,6 +197,14 @@ function episodeHtml(ep, index, mode) {
       </div>
     </article>
   `;
+}
+
+function episodeHeading(ep) {
+  const label = ep.label || "";
+  const title = ep.title || "";
+  if (!title || title === label) return label || title;
+  if (!label) return title;
+  return `${label} · ${title}`;
 }
 
 function currentEpisodes() {
@@ -234,7 +282,9 @@ function openPlayerModal(players, defaultPlayer) {
 
 function openModal(html) {
   document.getElementById("modalRoot").innerHTML = `<div class="modal-backdrop"><div class="modal">${html}</div></div>`;
-  document.querySelector("[data-close]")?.addEventListener("click", closeModal);
+  document.querySelectorAll("[data-close]").forEach((button) => {
+    button.addEventListener("click", closeModal);
+  });
 }
 
 function closeModal() {
@@ -252,34 +302,44 @@ async function openSettings() {
   const players = state.players || [];
   const askAgain = !state.settings?.defaultPlayerConfirmed;
   openModal(`
-    <h2>Configurações</h2>
-    <p class="help">O assistente pode testar VLC e MPC-HC. Qualquer alteração em configs globais deve ser feita com backup.</p>
-    <label>Player padrão</label>
-    <select id="defaultPlayer">
-      <option value="" ${askAgain ? "selected" : ""}>Perguntar sempre ao dar Play</option>
-      ${players.map((p) => `<option value="${p.id}" ${!askAgain && p.id === state.settings.defaultPlayer ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
-    </select>
-    <p class="help">Se o VLC não aparecer, use Localizar player e aponte para o vlc.exe. O instalador sozinho não conta como player instalado.</p>
-    <label>Porta HTTP do VLC</label>
-    <input id="vlcPort" type="number" value="${state.settings.vlcPort || 8080}" />
-    <label>Senha HTTP do VLC</label>
-    <input id="vlcPassword" type="password" value="${state.settings.vlcPassword || ""}" />
-    <label>Porta web do MPC-HC</label>
-    <input id="mpcPort" type="number" value="${state.settings.mpcPort || 13579}" />
-    <label>Intervalo de captura do tempo (segundos)</label>
-    <input id="telemetryInterval" type="number" min="1" max="60" value="${state.settings.telemetryIntervalSeconds || 1}" />
-    <p class="help">O padrão é 1 segundo, o menor intervalo prático. Valores maiores gravam o tempo com menos frequência.</p>
-    <p class="help">VLC: Ferramentas → Preferências → Mostrar tudo → Interface → Interfaces principais → Web. MPC-HC: Exibir → Opções → Player → Interface web.</p>
-    <div class="modal-actions">
-      <button class="ghost" id="btnBackup">Backup .bak</button>
-      <button class="ghost" id="btnRestore">Restaurar .bak</button>
-      <button class="ghost" id="btnTestVlc">Testar VLC</button>
-      <button class="ghost" id="btnTestMpc">Testar MPC-HC</button>
-      <button class="ghost" id="btnLocatePlayer">Localizar player</button>
-      <button class="ghost" data-close>Fechar</button>
-      <button class="primary" id="saveSettings">Salvar</button>
+    <div class="modal-head">
+      <h2>Configurações</h2>
+      <button class="modal-close" data-close type="button" aria-label="Fechar">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <path d="M2.2 2.2 L9.8 9.8 M9.8 2.2 L2.2 9.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="help">O assistente pode testar VLC e MPC-HC. As configs dos players não são alteradas pelo FolderFlix.</p>
+      <label>Player padrão</label>
+      <select id="defaultPlayer">
+        <option value="" ${askAgain ? "selected" : ""}>Perguntar sempre ao dar Play</option>
+        ${players.map((p) => `<option value="${p.id}" ${!askAgain && p.id === state.settings.defaultPlayer ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+      </select>
+      <p class="help">Se o VLC não aparecer, use Localizar player e aponte para o vlc.exe. O instalador sozinho não conta como player instalado.</p>
+      <label>Porta HTTP do VLC</label>
+      <input id="vlcPort" type="number" value="${state.settings.vlcPort || 8080}" />
+      <label>Senha HTTP do VLC</label>
+      <input id="vlcPassword" type="password" value="${state.settings.vlcPassword || ""}" />
+      <label>Porta web do MPC-HC</label>
+      <input id="mpcPort" type="number" value="${state.settings.mpcPort || 13579}" />
+      <label>Intervalo de captura do tempo (segundos)</label>
+      <input id="telemetryInterval" type="number" min="1" max="60" value="${state.settings.telemetryIntervalSeconds || 1}" />
+      <p class="help">O padrão é 1 segundo, o menor intervalo prático. Valores maiores gravam o tempo com menos frequência.</p>
+      <p class="help">VLC: Ferramentas → Preferências → Mostrar tudo → Interface → Interfaces principais → Web. MPC-HC: Exibir → Opções → Player → Interface web.</p>
+      <div class="modal-tools">
+        <button class="ghost" id="btnTestVlc">Testar VLC</button>
+        <button class="ghost" id="btnTestMpc">Testar MPC-HC</button>
+        <button class="ghost" id="btnLocatePlayer">Localizar player</button>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost" data-close>Fechar</button>
+        <button class="primary" id="saveSettings">Salvar</button>
+      </div>
     </div>
   `);
+  document.querySelector(".modal")?.classList.add("modal-scroll");
   document.getElementById("saveSettings").onclick = async () => {
     try {
       state.settings = await host("saveWizard", {
@@ -309,16 +369,6 @@ async function openSettings() {
     } catch (error) {
       showBanner(error.message);
     }
-  };
-  document.getElementById("btnBackup").onclick = async () => {
-    if (!confirm("Isso copia as configs conhecidas dos players para arquivos .bak. Continuar?")) return;
-    const result = await host("backupConfigs");
-    alert(result.files.length ? `Backup criado:\n${result.files.join("\n")}` : "Nenhuma config conhecida foi encontrada.");
-  };
-  document.getElementById("btnRestore").onclick = async () => {
-    if (!confirm("Restaurar os arquivos .bak vai sobrescrever as configs atuais dos players. Continuar?")) return;
-    const result = await host("restoreConfigs");
-    alert(result.files.length ? `Restaurado:\n${result.files.join("\n")}` : "Nenhum .bak encontrado.");
   };
   document.getElementById("btnTestVlc").onclick = async () => {
     await host("saveWizard", {
@@ -453,6 +503,12 @@ document.getElementById("btnPoster").onclick = () => swapImage("poster");
 document.getElementById("btnBanner").onclick = () => swapImage("banner");
 
 document.body.addEventListener("click", async (event) => {
+  const filterBtn = event.target.closest("[data-library-filter]");
+  if (filterBtn) {
+    state.libraryFilter = filterBtn.dataset.libraryFilter;
+    renderLibrary();
+    return;
+  }
   const seriesCard = event.target.closest("[data-series]");
   if (seriesCard) {
     await openSeries(seriesCard.dataset.series);
@@ -472,7 +528,8 @@ document.body.addEventListener("click", async (event) => {
   }
   const playEpisodeBtn = event.target.closest("[data-play-episode]");
   if (playEpisodeBtn) {
-    await playEpisode(playEpisodeBtn.dataset.playEpisode);
+    const ep = currentEpisodes().find((item) => item.key === playEpisodeBtn.dataset.playEpisode);
+    await playEpisode(playEpisodeBtn.dataset.playEpisode, ep?.versions?.[0]?.relativePath);
     return;
   }
   const watchedBtn = event.target.closest("[data-toggle-watched]");

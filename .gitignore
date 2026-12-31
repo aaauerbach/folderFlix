@@ -10,3 +10,4 @@ WebView2Data/
 *.settings.json
 .series-progress.json
 .series-cache/
+dados/

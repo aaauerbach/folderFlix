@@ -74,7 +74,7 @@ public static class FileUtil
             else
                 File.Move(temp, path);
 
-            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !IsUnderDataRoot(path))
                 Hide(path);
 
             error = null;
@@ -88,4 +88,31 @@ public static class FileUtil
     }
 
     public static string AppDirectory => AppContext.BaseDirectory;
+
+    public static string AppRoot
+    {
+        get
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (dir.Name.Equals("FolderFlix", StringComparison.OrdinalIgnoreCase) &&
+                dir.Parent?.Name.Equals("dist", StringComparison.OrdinalIgnoreCase) == true &&
+                dir.Parent.Parent?.Name.Equals("src", StringComparison.OrdinalIgnoreCase) == true &&
+                dir.Parent.Parent.Parent is not null &&
+                File.Exists(Path.Combine(dir.Parent.Parent.Parent.FullName, "FolderFlix.exe")))
+            {
+                return dir.Parent.Parent.Parent.FullName;
+            }
+
+            return dir.FullName;
+        }
+    }
+
+    public static string DataRoot => Path.Combine(AppRoot, "dados");
+
+    public static bool IsUnderDataRoot(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetFullPath(DataRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
 }

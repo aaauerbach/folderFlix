@@ -31,14 +31,14 @@ public sealed class LibraryScanner
     {
         var result = new Dictionary<string, SeriesProgressFile>(StringComparer.OrdinalIgnoreCase);
         var root = Path.GetFullPath(rootFolder);
-        foreach (var progressPath in FindProgressFiles(root))
+        foreach (var progressPath in FindProgressFiles(root).Concat(ProgressStore.EnumerateDataProgressFiles()))
         {
             var home = Path.GetDirectoryName(progressPath);
             if (home is null)
                 continue;
             var loaded = ProgressStore.TryRead(progressPath);
             if (loaded is not null)
-                result[home] = loaded;
+                result[progressPath] = loaded;
         }
 
         return result;

@@ -21,7 +21,7 @@ public static class EpisodeParser
     private static readonly string[] ReleaseTags =
     [
         "web-dl", "webdl", "webrip", "web-rip", "web", "bluray", "blu-ray", "brrip", "bdrip",
-        "hdrip", "hdtv", "dvdrip", "hdcam", "camrip",
+        "hdrip", "hdtv", "dvdrip", "hdcam", "camrip", "full hd", "fullhd", "hd",
         "2160p", "1080p", "720p", "480p", "4k", "uhd", "hdr", "hdr10", "dv",
         "x264", "x265", "h264", "h265", "h.264", "h.265", "hevc", "avc", "xvid", "divx",
         "aac", "ac3", "eac3", "dts", "truehd", "atmos", "flac",
@@ -71,6 +71,10 @@ public static class EpisodeParser
     private static readonly Regex YearRegex = new(
         @"\b(?:19|20)\d{2}\b",
         RegexOptions.Compiled);
+
+    private static readonly Regex ReleaseCutRegex = new(
+        @"(?:^|[\s._-])(?:2160p|1080p|720p|480p|4k|uhd|web-?dl|webrip|bluray|blu-ray|bdrip|brrip|hdtv|hdrip|dvdrip|hdcam|x264|x265|h\.?264|h\.?265|hevc|full[\s._-]*hd|dual|dublado|legendado|nacional|repack|proper|remux|10bit|8bit|amzn|dsnp|hmax)(?=$|[\s._-])",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static bool IsVideoFile(string path)
     {
@@ -240,6 +244,10 @@ public static class EpisodeParser
             return "";
 
         var text = raw;
+        var cut = ReleaseCutRegex.Match(text);
+        if (cut.Success && cut.Index > 0)
+            text = text[..cut.Index];
+
         text = SeasonEpisodeRegex.Replace(text, " ");
         text = NxRegex.Replace(text, " ");
         text = SeasonWordRegex.Replace(text, " ");

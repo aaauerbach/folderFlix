@@ -90,6 +90,8 @@ public sealed class SeriesCard
     public string? BannerUrl { get; set; }
     public int EpisodeCount { get; set; }
     public int WatchedCount { get; set; }
+    public bool IsMovie { get; set; }
+    public bool InProgress { get; set; }
     public string HomeFolder { get; set; } = "";
 }
 
@@ -178,6 +180,13 @@ public sealed class SeriesMetadata
     public string? PosterFile { get; set; }
     public string? BannerFile { get; set; }
     public List<CachedEpisodeMeta> Episodes { get; set; } = [];
+}
+
+public sealed class TitleLookup
+{
+    public string Title { get; set; } = "";
+    public string Synopsis { get; set; } = "";
+    public string? PosterUrl { get; set; }
 }
 
 public sealed class TvMazeSearchHit

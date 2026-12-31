@@ -48,8 +48,18 @@ public partial class MainWindow : Window
 
             WebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             WebView.CoreWebView2.Settings.AreDevToolsEnabled = true;
+            var dataRoot = FileUtil.DataRoot;
+            Directory.CreateDirectory(dataRoot);
+            WebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                "data.folderflix",
+                dataRoot,
+                CoreWebView2HostResourceAccessKind.Allow);
+
             WebView.CoreWebView2.AddWebResourceRequestedFilter(
                 "https://lib.folderflix/*",
+                CoreWebView2WebResourceContext.All);
+            WebView.CoreWebView2.AddWebResourceRequestedFilter(
+                "https://data.folderflix/*",
                 CoreWebView2WebResourceContext.All);
             WebView.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
             WebView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
@@ -74,13 +84,19 @@ public partial class MainWindow : Window
 
     private void CoreWebView2_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_libraryRoot) || WebView.CoreWebView2 is null)
+        if (WebView.CoreWebView2 is null)
             return;
 
         try
         {
             var uri = new Uri(e.Request.Uri);
-            if (!string.Equals(uri.Host, "lib.folderflix", StringComparison.OrdinalIgnoreCase))
+            var host = uri.Host;
+            string rootFolder;
+            if (string.Equals(host, "data.folderflix", StringComparison.OrdinalIgnoreCase))
+                rootFolder = FileUtil.DataRoot;
+            else if (string.Equals(host, "lib.folderflix", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_libraryRoot))
+                rootFolder = _libraryRoot;
+            else
                 return;
 
             var relative = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'))
@@ -88,8 +104,8 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(relative))
                 return;
 
-            var fullPath = Path.GetFullPath(Path.Combine(_libraryRoot, relative));
-            var root = Path.GetFullPath(_libraryRoot)
+            var fullPath = Path.GetFullPath(Path.Combine(rootFolder, relative));
+            var root = Path.GetFullPath(rootFolder)
                 .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                 return;
@@ -119,11 +135,18 @@ public partial class MainWindow : Window
 
     private string? ToWebUrl(string fullPath)
     {
+        if (FileUtil.IsUnderDataRoot(fullPath))
+            return ToHostUrl("data.folderflix", FileUtil.DataRoot, fullPath);
         if (string.IsNullOrWhiteSpace(_libraryRoot))
             return null;
-        var relative = Path.GetRelativePath(_libraryRoot, fullPath).Replace('\\', '/');
+        return ToHostUrl("lib.folderflix", _libraryRoot, fullPath);
+    }
+
+    private static string ToHostUrl(string host, string root, string fullPath)
+    {
+        var relative = Path.GetRelativePath(root, fullPath).Replace('\\', '/');
         var encoded = string.Join("/", relative.Split('/').Select(Uri.EscapeDataString));
-        return "https://lib.folderflix/" + encoded;
+        return "https://" + host + "/" + encoded;
     }
 
     private async void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)

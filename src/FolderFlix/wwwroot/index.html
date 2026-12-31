@@ -33,10 +33,10 @@
 
     <section id="libraryView" class="hidden">
       <div class="section-head">
-        <h2>Séries</h2>
-        <span id="seriesCount"></span>
+        <div id="libraryTabs" class="season-tabs"></div>
+        <span id="libraryCount"></span>
       </div>
-      <div id="seriesGrid" class="poster-grid"></div>
+      <div id="libraryGrid" class="poster-grid"></div>
     </section>
 
     <section id="seriesView" class="hidden">
@@ -45,7 +45,7 @@
         <div class="hero-body">
           <img id="heroPoster" class="hero-poster" alt="" />
           <div class="hero-copy">
-            <p class="eyebrow">Série local</p>
+            <p class="eyebrow" id="heroEyebrow">Série local</p>
             <h1 id="heroTitle"></h1>
             <p id="heroSynopsis" class="synopsis"></p>
             <div class="hero-actions">

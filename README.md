@@ -8,7 +8,7 @@ Catálogo e player portátil para séries locais no Windows.
 2. O app abre `src\dist\FolderFlix\FolderFlix.exe`. Na primeira vez, o arquivo publica essa pasta.
 3. Escolha a pasta raiz das séries.
 4. Na primeira reprodução, escolha o player padrão (VLC, mpv, MPC-HC ou PotPlayer).
-5. O progresso fica em `.series-progress.json` na pasta de cada série.
+5. O progresso fica na pasta `dados` do FolderFlix.
 
 O aplicativo precisa continuar aberto (pode minimizar) para gravar o tempo a cada 10 segundos.
 

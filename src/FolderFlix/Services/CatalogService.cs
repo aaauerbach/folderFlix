@@ -7,6 +7,7 @@ public sealed class CatalogService
     private readonly LibraryScanner _scanner = new();
     private readonly ProgressStore _progress;
     private readonly TvMazeService _tvMaze;
+    private readonly TitleLookupService _titles = new();
     private List<MediaFile> _files = [];
     private string? _root;
 
@@ -89,14 +90,19 @@ public sealed class CatalogService
             detail.Seasons.Add(season);
         }
 
+        var singleMovie = unidentified.Count == 1 && identified.Count == 0;
         foreach (var file in unidentified.OrderBy(f => f.FileName, StringComparer.CurrentCultureIgnoreCase))
         {
             var thumb = ThumbnailService.Ensure(file.FullPath, cacheDir, "file-" + file.FileName);
+            var cleanName = EpisodeParser.CleanTitle(Path.GetFileNameWithoutExtension(file.FileName));
+            var displayTitle = singleMovie && !string.IsNullOrWhiteSpace(meta?.Title)
+                ? meta!.Title
+                : (string.IsNullOrWhiteSpace(cleanName) ? file.FileName : cleanName);
             detail.Unidentified.Add(new EpisodeItem
             {
                 Key = "file:" + file.RelativePath,
-                Label = file.FileName,
-                Title = file.FileName,
+                Label = singleMovie ? "Filme" : displayTitle,
+                Title = displayTitle,
                 StillUrl = thumb is null ? null : toUrl(thumb),
                 Identified = false,
                 Versions =
@@ -169,25 +175,70 @@ public sealed class CatalogService
         var cacheDir = ProgressStore.CacheDirectory(home, files[0].SeriesKey);
         var progress = _progress.GetOrCreate(home, files[0].SeriesKey, files[0].SeriesTitle);
 
+        var looksLikeSeries = files.Any(f => f.Identified);
         var id = showId ?? progress.TvMazeId;
-        if (id is null)
+        if (id is null && looksLikeSeries)
         {
             var hits = await _tvMaze.SearchAsync(files[0].SeriesTitle, ct);
             id = hits.FirstOrDefault()?.Id;
         }
 
-        if (id is null)
-            return await _tvMaze.EnsurePortugueseAsync(cacheDir, ct) ?? _tvMaze.LoadCache(cacheDir);
-
-        await _tvMaze.EnsurePortugueseAsync(cacheDir, ct);
-        var meta = await _tvMaze.FetchAndCacheAsync(id.Value, cacheDir, ct);
-        if (meta is not null)
+        if (id is not null)
         {
-            progress.TvMazeId = id;
-            _progress.Save(home, progress);
+            await _tvMaze.EnsurePortugueseAsync(cacheDir, ct);
+            var meta = await _tvMaze.FetchAndCacheAsync(id.Value, cacheDir, ct);
+            if (meta is not null)
+            {
+                progress.TvMazeId = id;
+                _progress.Save(home, progress);
+                return meta;
+            }
         }
 
-        return meta;
+        var cached = _tvMaze.LoadCache(cacheDir);
+        if (cached is not null &&
+            !string.IsNullOrWhiteSpace(cached.Title) &&
+            cached.TvMazeId is null &&
+            cached.Synopsis?.Contains("(bra:", StringComparison.OrdinalIgnoreCase) != true &&
+            cached.Synopsis?.Contains("(prt:", StringComparison.OrdinalIgnoreCase) != true)
+            return cached;
+
+        return await LookupOfficialTitleAsync(files[0].SeriesTitle, cacheDir, ct)
+               ?? await _tvMaze.EnsurePortugueseAsync(cacheDir, ct)
+               ?? cached;
+    }
+
+    private async Task<SeriesMetadata?> LookupOfficialTitleAsync(string localTitle, string cacheDir, CancellationToken ct)
+    {
+        try
+        {
+            var lookup = await _titles.LookupAsync(localTitle, ct);
+            if (lookup is null || string.IsNullOrWhiteSpace(lookup.Title))
+                return null;
+
+            Directory.CreateDirectory(cacheDir);
+            FileUtil.Unhide(cacheDir);
+            var metadata = new SeriesMetadata
+            {
+                Title = lookup.Title,
+                Synopsis = lookup.Synopsis,
+                Language = "pt-BR"
+            };
+
+            if (!string.IsNullOrWhiteSpace(lookup.PosterUrl))
+            {
+                metadata.PosterFile = "poster.jpg";
+                metadata.BannerFile = "poster.jpg";
+                await _titles.DownloadPosterAsync(lookup.PosterUrl, Path.Combine(cacheDir, metadata.PosterFile), ct);
+            }
+
+            FileUtil.TryWriteAllText(Path.Combine(cacheDir, "metadata.json"), JsonUtil.Serialize(metadata), out _);
+            return metadata;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public async Task EnsurePortugueseAsync(string seriesKey, CancellationToken ct = default)
@@ -210,6 +261,28 @@ public sealed class CatalogService
             .Select(f => EpisodeParser.EpisodeKey(f.Season!.Value, f.Episode!.Value, f.EpisodeEnd))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        var isMovie = episodeKeys.Count == 0;
+        if (isMovie)
+        {
+            var movieKeys = files.Select(f => "file:" + f.RelativePath).ToList();
+            var watchedMovies = movieKeys.Count(key => progress.Episodes.TryGetValue(key, out var ep) && ep.Watched);
+            var inProgress = movieKeys.Any(key =>
+                progress.Episodes.TryGetValue(key, out var ep) && !ep.Watched && ep.PositionSeconds > 1);
+            return new SeriesCard
+            {
+                Key = files[0].SeriesKey,
+                Title = meta?.Title is { Length: > 0 } ? meta.Title : files[0].SeriesTitle,
+                Synopsis = meta?.Synopsis ?? "",
+                PosterUrl = ToCachedUrl(cacheDir, meta?.PosterFile, toUrl),
+                BannerUrl = ToCachedUrl(cacheDir, meta?.BannerFile ?? meta?.PosterFile, toUrl),
+                EpisodeCount = movieKeys.Count,
+                WatchedCount = watchedMovies,
+                IsMovie = true,
+                InProgress = inProgress,
+                HomeFolder = home
+            };
+        }
+
         var watched = episodeKeys.Count(key => progress.Episodes.TryGetValue(key, out var ep) && ep.Watched);
 
         return new SeriesCard
