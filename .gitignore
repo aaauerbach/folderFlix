@@ -4,6 +4,9 @@ dist/
 .vs/
 *.user
 *.suo
+*.lnk
 *.zip
 WebView2Data/
 *.settings.json
+.series-progress.json
+.series-cache/

@@ -4,11 +4,11 @@ Catálogo e player portátil para séries locais no Windows.
 
 ## Baixar
 
-A versão portátil **v1.0** está na [release v1.0](https://github.com/aaauerbach/folderFlix/releases/tag/v1.0). Extraia o zip e abra o atalho `FolderFlix`.
+A versão **v1.0** está na [release v1.0](https://github.com/aaauerbach/folderFlix/releases/tag/v1.0). Extraia o zip, publique com `.\publish.ps1` e abra `FolderFlix.cmd`.
 
 ## Como usar
 
-1. Abra o atalho `FolderFlix` na raiz. Se ainda não houver pasta publicada, rode `.\publish.ps1` antes.
+1. Rode `.\publish.ps1` e abra `FolderFlix.cmd` na raiz.
 2. Escolha a pasta raiz das séries.
 3. Na primeira reprodução, escolha o player padrão (VLC, mpv, MPC-HC ou PotPlayer).
 4. O progresso fica em `.series-progress.json` na pasta de cada série.
@@ -27,4 +27,4 @@ O aplicativo precisa continuar aberto (pode minimizar) para gravar o tempo a cad
 .\publish.ps1
 ```
 
-O `publish.ps1` também recria o atalho `FolderFlix` na raiz. Copie a pasta `dist\FolderFlix` para qualquer lugar. Não precisa instalar o .NET no computador de destino.
+O `publish.ps1` gera a pasta portátil e um atalho local `FolderFlix.lnk`. Esse atalho fica só nesta máquina. Para abrir em outro computador, use `FolderFlix.cmd`. Copie a pasta `dist\FolderFlix` para qualquer lugar. Não precisa instalar o .NET no computador de destino.
