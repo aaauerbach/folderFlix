@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FolderFlix</title>
+  <link rel="icon" href="assets/folderflix-icon.png" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="assets/folderflix-logo.png" alt="FolderFlix" />
+        <small id="folderLabel">Nenhuma pasta selecionada</small>
+      </div>
+      <div class="top-actions">
+        <button id="btnBack" class="ghost hidden">Voltar</button>
+        <button id="btnView" class="ghost">Lista</button>
+        <button id="btnFolder" class="ghost">Trocar pasta</button>
+        <button id="btnSettings" class="ghost">Configurações</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden"></div>
+
+    <main id="emptyState" class="empty">
+      <img class="empty-logo" src="assets/folderflix-logo.png" alt="FolderFlix" />
+      <h1>Sua estante de séries locais</h1>
+      <p>Escolha uma pasta. O catálogo lê os vídeos, agrupa as séries e retoma de onde você parou.</p>
+      <button id="btnPickEmpty" class="primary">Escolher pasta</button>
+    </main>
+
+    <section id="libraryView" class="hidden">
+      <div class="section-head">
+        <h2>Séries</h2>
+        <span id="seriesCount"></span>
+      </div>
+      <div id="seriesGrid" class="poster-grid"></div>
+    </section>
+
+    <section id="seriesView" class="hidden">
+      <div id="hero" class="hero">
+        <div class="hero-shade"></div>
+        <div class="hero-body">
+          <img id="heroPoster" class="hero-poster" alt="" />
+          <div class="hero-copy">
+            <p class="eyebrow">Série local</p>
+            <h1 id="heroTitle"></h1>
+            <p id="heroSynopsis" class="synopsis"></p>
+            <div class="hero-actions">
+              <button id="btnContinue" class="primary">Continuar</button>
+              <button id="btnFixMeta" class="ghost">Corrigir no TVMaze</button>
+              <button id="btnPoster" class="ghost">Trocar capa</button>
+              <button id="btnBanner" class="ghost">Trocar banner</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div id="seasonTabs" class="season-tabs"></div>
+      </div>
+
+      <div id="episodeBoard" class="episode-board"></div>
+    </section>
+  </div>
+
+  <div id="modalRoot"></div>
+  <script src="app.js"></script>
+</body>
+</html>
