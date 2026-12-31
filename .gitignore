@@ -4,9 +4,6 @@ dist/
 .vs/
 *.user
 *.suo
-*.lnk
 *.zip
 WebView2Data/
-folderflix.settings.json
-jacksparrow.settings.json
 *.settings.json
