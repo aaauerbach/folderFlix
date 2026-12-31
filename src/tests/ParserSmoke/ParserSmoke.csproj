@@ -7,6 +7,6 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\FolderFlix\FolderFlix.csproj" />
+    <ProjectReference Include="..\..\FolderFlix\FolderFlix.csproj" />
   </ItemGroup>
 </Project>
